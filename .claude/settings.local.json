@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(pip install:*)",
+      "Bash(python -c ':*)",
+      "Bash(python -c \"import sys; [print\\(l\\) for l in sys.stdin if not any\\(k in l for k in ['UnicodeEncode','cp949','codec']\\)]\")",
+      "Bash(python:*)",
+      "Bash(git config *)"
+    ]
+  }
+}
