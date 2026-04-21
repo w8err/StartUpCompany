@@ -233,6 +233,82 @@
   .grant-card .grant-info { font-size: 11px; color: #ccc; margin-bottom: 6px; line-height: 1.6; }
   .grant-card .grant-deadline { font-size: 10px; color: #f87171; margin-bottom: 6px; }
 
+  /* 튜토리얼 오버레이 */
+  #tutorial-overlay {
+    display: none; position: fixed; inset: 0;
+    background: rgba(0,0,0,.85); z-index: 600;
+    align-items: center; justify-content: center;
+  }
+  #tutorial-overlay.open { display: flex; }
+  #tutorial-box {
+    background: #1a1d27; border: 1px solid #2e3150;
+    border-radius: 16px; padding: 32px 36px;
+    width: 560px; max-width: calc(100vw - 32px);
+    position: relative;
+  }
+  #tutorial-box .tut-step {
+    font-size: 11px; color: #555; text-transform: uppercase;
+    letter-spacing: 1.5px; margin-bottom: 20px; text-align: center;
+  }
+  #tutorial-box .tut-icon {
+    font-size: 48px; text-align: center; margin-bottom: 16px;
+  }
+  #tutorial-box .tut-title {
+    font-size: 20px; font-weight: 800; color: #e0e0e0;
+    text-align: center; margin-bottom: 12px;
+  }
+  #tutorial-box .tut-body {
+    font-size: 13px; color: #aaa; line-height: 1.8;
+    min-height: 140px;
+  }
+  #tutorial-box .tut-body b { color: #e0e0e0; }
+  #tutorial-box .tut-body .tut-tag {
+    display: inline-block; border-radius: 4px;
+    padding: 1px 8px; font-size: 12px; font-weight: 700; margin: 1px 2px;
+  }
+  #tutorial-box .tut-body .tut-tag.blue   { background: #1e3a5f; color: #60a5fa; }
+  #tutorial-box .tut-body .tut-tag.green  { background: #14532d; color: #4ade80; }
+  #tutorial-box .tut-body .tut-tag.yellow { background: #451a03; color: #fbbf24; }
+  #tutorial-box .tut-body .tut-tag.purple { background: #2d1b69; color: #a78bfa; }
+  #tutorial-box .tut-body .tut-tag.pink   { background: #500724; color: #f9a8d4; }
+  #tutorial-box .tut-body .tut-tag.orange { background: #431407; color: #fb923c; }
+  .tut-dots {
+    display: flex; justify-content: center; gap: 8px; margin: 20px 0 24px;
+  }
+  .tut-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: #2e3150; transition: background .2s;
+  }
+  .tut-dot.active { background: #6366f1; }
+  .tut-nav {
+    display: flex; gap: 10px;
+  }
+  .tut-nav button {
+    flex: 1; padding: 11px; border-radius: 8px;
+    font-size: 13px; font-weight: 700; cursor: pointer;
+    border: none; transition: background .15s;
+  }
+  #tut-prev { background: #0f1117; color: #888; border: 1px solid #2e3150 !important; }
+  #tut-prev:hover { border-color: #6366f1 !important; color: #a5b4fc; }
+  #tut-next { background: #4f46e5; color: #fff; }
+  #tut-next:hover { background: #6366f1; }
+  #tut-skip {
+    position: absolute; top: 16px; right: 16px;
+    background: none; border: none; color: #444;
+    font-size: 12px; cursor: pointer; padding: 4px 8px;
+  }
+  #tut-skip:hover { color: #888; }
+  .tut-kv {
+    background: #0f1117; border-radius: 8px; padding: 12px 14px;
+    margin: 10px 0; display: flex; flex-direction: column; gap: 6px;
+  }
+  .tut-kv-row {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 12px;
+  }
+  .tut-kv-row .k { color: #888; }
+  .tut-kv-row .v { font-weight: 700; color: #e0e0e0; }
+
   /* 승패 오버레이 */
   #endgame-overlay {
     display: none; position: fixed; inset: 0;
@@ -446,6 +522,22 @@
     <h3 id="modal-title">선택</h3>
     <div id="modal-body"></div>
     <button id="modal-cancel" onclick="closeModal()">취소</button>
+  </div>
+</div>
+
+<!-- 튜토리얼 오버레이 -->
+<div id="tutorial-overlay">
+  <div id="tutorial-box">
+    <button id="tut-skip" onclick="startGame()">건너뛰기 ✕</button>
+    <div class="tut-step" id="tut-step-label">1 / 6</div>
+    <div class="tut-icon" id="tut-icon">🎯</div>
+    <div class="tut-title" id="tut-title">게임 목표</div>
+    <div class="tut-body" id="tut-body"></div>
+    <div class="tut-dots" id="tut-dots"></div>
+    <div class="tut-nav">
+      <button id="tut-prev" onclick="tutNav(-1)">← 이전</button>
+      <button id="tut-next" onclick="tutNav(1)">다음 →</button>
+    </div>
   </div>
 </div>
 
@@ -1214,14 +1306,163 @@ async function submitIntro() {
     headers: {'Content-Type':'application/json'},
     body: JSON.stringify({ name })
   });
-  // 인트로 페이드 아웃
   const overlay = document.getElementById('intro-overlay');
   overlay.style.transition = 'opacity 0.6s ease';
   overlay.style.opacity = '0';
   setTimeout(() => {
     overlay.classList.add('hidden');
-    showWeekTransition(1, () => fetchState());
+    openTutorial();
   }, 600);
+}
+
+// ── 튜토리얼 ──────────────────────────────────────────────────────────
+const TUTORIAL_PAGES = [
+  {
+    icon: '🎯',
+    title: '게임 목표',
+    body: `
+      당신은 <b>1인 창업자</b>로 시작합니다.<br>
+      직원을 채용하고 팀을 꾸려 소프트웨어를 개발·출시하며 회사를 키우세요.<br><br>
+      <div class="tut-kv">
+        <div class="tut-kv-row"><span class="k">🏆 승리 조건</span><span class="v" style="color:#4ade80">기업 가치 50억 원 → IPO 달성</span></div>
+        <div class="tut-kv-row"><span class="k">💀 패배 조건</span><span class="v" style="color:#f87171">현금 0원 미만 → 파산</span></div>
+        <div class="tut-kv-row"><span class="k">💰 초기 현금</span><span class="v">3,000만 원</span></div>
+        <div class="tut-kv-row"><span class="k">📈 초기 기업 가치</span><span class="v">5,000만 원</span></div>
+      </div>
+      <b>기업 가치 = 현금 + (주간 라이브 수익 합계 × 52 × 5)</b><br>
+      <span style="font-size:12px;color:#666">서비스를 많이 출시할수록 기업 가치가 빠르게 올라갑니다.</span>
+    `
+  },
+  {
+    icon: '⏱️',
+    title: '주차 & 행동 포인트',
+    body: `
+      게임은 <b>1주(Week) 단위</b>로 진행됩니다.<br>
+      매 주차마다 <span class="tut-tag yellow">AP (행동 포인트)</span> 3개가 지급됩니다.<br><br>
+      AP를 소모해 원하는 행동을 수행한 뒤, <b>▶ 주 진행</b> 버튼을 누르면 한 주가 지나갑니다.<br><br>
+      <div class="tut-kv">
+        <div class="tut-kv-row"><span class="k">🚀 프로젝트 착수</span><span class="v" style="color:#facc15">AP 2</span></div>
+        <div class="tut-kv-row"><span class="k">👥 직원 채용</span><span class="v" style="color:#facc15">AP 2</span></div>
+        <div class="tut-kv-row"><span class="k">📚 직원 훈련</span><span class="v" style="color:#facc15">AP 1</span></div>
+        <div class="tut-kv-row"><span class="k">🎯 팀 워크샵</span><span class="v" style="color:#facc15">AP 1</span></div>
+        <div class="tut-kv-row"><span class="k">🔀 팀 배정 / 해고</span><span class="v" style="color:#4ade80">무료</span></div>
+      </div>
+      AP가 없어도 <b>▶ 주 진행</b>은 언제든 누를 수 있습니다.
+    `
+  },
+  {
+    icon: '👥',
+    title: '직원과 팀',
+    body: `
+      직원은 5가지 직종이 있으며 각각 역할이 다릅니다.<br><br>
+      <span class="tut-tag blue">개발자</span> 개발 파워 최강 — 프로젝트 진행 속도를 담당<br>
+      <span class="tut-tag pink">디자이너</span> 출시 품질 보너스 — 수익 멀티플라이어 상승<br>
+      <span class="tut-tag green">마케터</span> 주간 수익 보너스 — 라이브 수익 직접 증가<br>
+      <span class="tut-tag yellow">PM</span> 팀 전체 개발 파워 곱 보너스<br>
+      <span class="tut-tag orange">기획자</span> 개발 기간 단축 보너스<br><br>
+      <div class="tut-kv">
+        <div class="tut-kv-row"><span class="k">팀은 사무실 레벨에 따라</span><span class="v">최대 팀 수 / 팀당 인원 제한</span></div>
+        <div class="tut-kv-row"><span class="k">사무실 Lv1 기본</span><span class="v">최대 1팀 / 4명</span></div>
+        <div class="tut-kv-row"><span class="k">직원 사기(동기)가 낮으면</span><span class="v" style="color:#f87171">팀 개발 파워 감소</span></div>
+      </div>
+    `
+  },
+  {
+    icon: '📋',
+    title: '프로젝트 개발',
+    body: `
+      <b>프로젝트 풀</b>에서 원하는 프로젝트를 골라 팀에 착수시키세요.<br><br>
+      <div class="tut-kv">
+        <div class="tut-kv-row"><span class="k">① 착수</span><span class="v">팀에 프로젝트 배정 (AP 2)</span></div>
+        <div class="tut-kv-row"><span class="k">② 개발중</span><span class="v">매 주마다 팀 파워만큼 진행률 상승</span></div>
+        <div class="tut-kv-row"><span class="k">③ 출시 (자동)</span><span class="v">진행률 100% 도달 시 자동 출시</span></div>
+        <div class="tut-kv-row"><span class="k">④ 라이브</span><span class="v">매 주 수익 발생, 라이프사이클에 따라 변동</span></div>
+        <div class="tut-kv-row"><span class="k">⑤ 서비스 종료</span><span class="v">노후화 100%에 도달하면 자동 종료</span></div>
+      </div>
+      출시 품질은 <span class="tut-tag green">perfect ×1.5</span> <span style="color:#888">normal ×1.0</span> <span class="tut-tag pink">early ×0.7</span> 중 하나로 결정됩니다.<br>
+      <span style="font-size:12px;color:#666">진행률이 100%를 충분히 넘겨야 perfect 품질로 출시됩니다.</span>
+    `
+  },
+  {
+    icon: '💰',
+    title: '정산 사이클',
+    body: `
+      <b>매 5주마다</b> 정산이 발생합니다.<br>
+      수익이 들어오고 지출이 빠져나가는 핵심 순간입니다.<br><br>
+      <div class="tut-kv">
+        <div class="tut-kv-row"><span class="k" style="color:#4ade80">+ 라이브 수익 × 5주분</span><span class="v" style="color:#4ade80">입금</span></div>
+        <div class="tut-kv-row"><span class="k" style="color:#f87171">− 직원 급여 × 5주분</span><span class="v" style="color:#f87171">출금</span></div>
+        <div class="tut-kv-row"><span class="k" style="color:#f87171">− 시설 유지비 × 5주분</span><span class="v" style="color:#f87171">출금</span></div>
+      </div>
+      직원이 늘수록 급여 부담도 커집니다. <b>수익이 나오기 전에 현금이 바닥나지 않도록</b> 주의하세요.<br><br>
+      <span class="tut-tag yellow">⚠ 경고</span> 현금 < 주간 지출 × 2 &nbsp;|&nbsp; <span class="tut-tag pink">💀 파산</span> 현금 < 0
+    `
+  },
+  {
+    icon: '🏢',
+    title: '회사 성장 전략',
+    body: `
+      수익이 안정되면 다음 단계로 확장하세요.<br><br>
+      <div class="tut-kv">
+        <div class="tut-kv-row"><span class="k">🏢 사무실 업그레이드</span><span class="v">팀·인원 한도 확장</span></div>
+        <div class="tut-kv-row"><span class="k">🔬 연구 시작</span><span class="v">AP 증가, 수익 보너스 등 연구 효과</span></div>
+        <div class="tut-kv-row"><span class="k">🏛️ 지원사업</span><span class="v">이벤트로 지원금 수령 (수익 일부 상환)</span></div>
+        <div class="tut-kv-row"><span class="k">❗ 이벤트 대응</span><span class="v">팀·직원·프로젝트에 영향을 주는 돌발 상황</span></div>
+      </div>
+      <br>
+      <b style="color:#a5b4fc">준비됐나요? 지금 당장 창업해보세요!</b>
+    `
+  },
+];
+
+let tutPage = 0;
+
+function openTutorial() {
+  tutPage = 0;
+  renderTutPage();
+  document.getElementById('tutorial-overlay').classList.add('open');
+}
+
+function renderTutPage() {
+  const page = TUTORIAL_PAGES[tutPage];
+  const total = TUTORIAL_PAGES.length;
+
+  document.getElementById('tut-step-label').textContent = `${tutPage + 1} / ${total}`;
+  document.getElementById('tut-icon').textContent  = page.icon;
+  document.getElementById('tut-title').textContent = page.title;
+  document.getElementById('tut-body').innerHTML    = page.body;
+
+  // 점 인디케이터
+  document.getElementById('tut-dots').innerHTML = TUTORIAL_PAGES.map((_, i) =>
+    `<div class="tut-dot${i === tutPage ? ' active' : ''}"></div>`
+  ).join('');
+
+  // 버튼 텍스트
+  document.getElementById('tut-prev').textContent = '← 이전';
+  document.getElementById('tut-prev').style.visibility = tutPage === 0 ? 'hidden' : '';
+  const nextBtn = document.getElementById('tut-next');
+  if (tutPage === total - 1) {
+    nextBtn.textContent = '🚀 게임 시작!';
+    nextBtn.style.background = '#16a34a';
+  } else {
+    nextBtn.textContent = '다음 →';
+    nextBtn.style.background = '';
+  }
+}
+
+function tutNav(dir) {
+  const total = TUTORIAL_PAGES.length;
+  if (dir > 0 && tutPage === total - 1) {
+    startGame();
+    return;
+  }
+  tutPage = Math.max(0, Math.min(total - 1, tutPage + dir));
+  renderTutPage();
+}
+
+function startGame() {
+  document.getElementById('tutorial-overlay').classList.remove('open');
+  showWeekTransition(1, () => fetchState());
 }
 
 // ── 주차 전환 오버레이 ────────────────────────────────────────────────
